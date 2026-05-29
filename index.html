@@ -254,6 +254,7 @@ const FIREBASE_CONFIG = {
       <div style="display:flex;gap:.75rem;flex-wrap:wrap">
         <button class="btn btn-dark" onclick="nextRound()">▶ 結束本輪 / 開始下一輪</button>
         <button class="btn btn-ghost" onclick="openModal('resetModal')">重置全場</button>
+        <button class="btn btn-ghost" onclick="openModal('changeAdminPwModal')">🔑 修改密碼</button>
       </div>
     </div>
 
@@ -400,6 +401,31 @@ const FIREBASE_CONFIG = {
   </div>
 </div>
 
+<div class="modal-bg" id="adminPwModal">
+  <div class="modal-box">
+    <h3>🔑 管理者登入</h3>
+    <p id="adminPwModalDesc">請輸入管理者密碼</p>
+    <input class="inp" id="adminPwInp" type="password" placeholder="密碼" style="margin-bottom:1rem" onkeydown="if(event.key==='Enter')checkAdminPw()">
+    <div class="modal-btns">
+      <button class="btn btn-dark btn-full" onclick="checkAdminPw()">進入</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('adminPwModal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="changeAdminPwModal">
+  <div class="modal-box">
+    <h3>🔑 修改管理者密碼</h3>
+    <p>輸入目前密碼，再設定新密碼</p>
+    <input class="inp" id="oldAdminPwInp" type="password" placeholder="目前密碼" style="margin-bottom:.75rem">
+    <input class="inp" id="newAdminPwInp" type="password" placeholder="新密碼（至少4位）" style="margin-bottom:1rem">
+    <div class="modal-btns">
+      <button class="btn btn-dark btn-full" onclick="doChangeAdminPw()">確認修改</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('changeAdminPwModal')">取消</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="resetModal">
   <div class="modal-box">
     <h3>⚠️ 重置確認</h3>
@@ -449,6 +475,7 @@ function startSync(){
       S.market=d.market||{};
       S.bids=d.bids?Object.values(d.bids):[];
       S.history=d.history||{};
+      S.adminPw=d.adminPw||ADMIN_PW;
     }
     if(currentRole==='admin')renderAdmin();
     if(currentRole==='team')renderTeam();
@@ -460,7 +487,8 @@ function push(){
   ROOT.set({
     round:S.round,teams:S.teams,market:S.market,
     bids:S.bids.reduce((o,b)=>{o[b.id]=b;return o},{}),
-    history:S.history
+    history:S.history,
+    adminPw:S.adminPw||ADMIN_PW
   });
 }
 
@@ -496,9 +524,34 @@ function goHome(){
 
 // ADMIN
 function enterAdmin(){
-  const pw=prompt('請輸入管理者密碼：');
-  if(pw!==ADMIN_PW){alert('密碼錯誤！');return;}
+  document.getElementById('adminPwInp').value='';
+  document.getElementById('adminPwModalDesc').textContent='請輸入管理者密碼';
+  openModal('adminPwModal');
+  setTimeout(()=>document.getElementById('adminPwInp').focus(),300);
+}
+function checkAdminPw(){
+  const entered=document.getElementById('adminPwInp').value;
+  const correct=S.adminPw||ADMIN_PW;
+  if(entered!==correct){
+    document.getElementById('adminPwModalDesc').textContent='密碼錯誤，請再試一次';
+    document.getElementById('adminPwInp').value='';
+    return;
+  }
+  closeModal('adminPwModal');
   currentRole='admin';showScreen('admin');startSync();
+}
+function doChangeAdminPw(){
+  const old=document.getElementById('oldAdminPwInp').value;
+  const nw=document.getElementById('newAdminPwInp').value.trim();
+  const correct=S.adminPw||ADMIN_PW;
+  if(old!==correct){toast('目前密碼錯誤！');return;}
+  if(nw.length<4){toast('新密碼至少需要4位');return;}
+  S.adminPw=nw;
+  push();
+  closeModal('changeAdminPwModal');
+  document.getElementById('oldAdminPwInp').value='';
+  document.getElementById('newAdminPwInp').value='';
+  toast('✅ 管理者密碼已更新！');
 }
 
 // BOARD
@@ -515,18 +568,31 @@ function switchBoardTab(tab,el){
 
 // TEAM SELECT
 function openTeamModal(){
-  const ids=Object.keys(S.teams);
   const list=document.getElementById('teamModalList');
-  if(ids.length===0){
-    list.innerHTML='<div style="color:#aaa;text-align:center;font-size:1rem">還沒有小組，請管理者先新增</div>';
-  }else{
-    list.innerHTML=ids.map(id=>`
-      <button class="btn btn-ghost btn-full" style="text-align:left;font-size:1.1rem;padding:.875rem 1rem"
-        onclick="selectTeam('${id}')">
-        ${S.teams[id].name}
-      </button>`).join('');
-  }
+  list.innerHTML='<div style="color:#aaa;text-align:center;font-size:1rem;padding:1rem">載入中...</div>';
   openModal('teamModal');
+  // Always fetch fresh from Firebase
+  ROOT.once('value',snap=>{
+    const d=snap.val();
+    if(d){
+      S.round=d.round||1;
+      S.teams=d.teams||{};
+      S.market=d.market||{};
+      S.bids=d.bids?Object.values(d.bids):[];
+      S.history=d.history||{};
+      S.adminPw=d.adminPw||ADMIN_PW;
+    }
+    const ids=Object.keys(S.teams);
+    if(ids.length===0){
+      list.innerHTML='<div style="color:#aaa;text-align:center;font-size:1rem">還沒有小組，請管理者先新增</div>';
+    }else{
+      list.innerHTML=ids.map(id=>`
+        <button class="btn btn-ghost btn-full" style="text-align:left;font-size:1.1rem;padding:.875rem 1rem"
+          onclick="selectTeam('${id}')">
+          ${S.teams[id].name}
+        </button>`).join('');
+    }
+  });
 }
 function selectTeam(tid){
   closeModal('teamModal');
