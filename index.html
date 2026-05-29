@@ -253,6 +253,7 @@ const FIREBASE_CONFIG = {
       <div class="sec">輪次控制</div>
       <div style="display:flex;gap:.75rem;flex-wrap:wrap">
         <button class="btn btn-dark" onclick="nextRound()">▶ 結束本輪 / 開始下一輪</button>
+        <button class="btn btn-green" id="openBiddingBtn" onclick="toggleBidding()">🔓 開放競標</button>
         <button class="btn btn-ghost" onclick="openModal('resetModal')">重置全場</button>
         <button class="btn btn-ghost" onclick="openModal('changeAdminPwModal')">🔑 修改密碼</button>
       </div>
@@ -310,15 +311,34 @@ const FIREBASE_CONFIG = {
 
     <!-- 輸入牌 -->
     <div id="setupPhase">
-      <div class="notice">📋 請輸入本組每位成員的<strong>價值牌</strong>，每人一張，完成後按確認。</div>
+      <div class="notice">📋 請輸入本組每位成員的<strong>價值牌</strong>，每人一張，完成後等管理者開放競標。</div>
       <div class="card">
         <div class="sec">新增價值牌</div>
         <div class="inp-row">
-          <input class="inp" id="newValInp" placeholder="輸入價值（如：同理心）">
+          <input class="inp" id="newValInp" placeholder="輸入價值（如：同理心）" autocomplete="off">
           <button class="btn btn-dark" onclick="addTag()">新增</button>
         </div>
         <div class="tags" id="tagArea"></div>
-        <button class="btn btn-dark btn-full" style="margin-top:1rem" onclick="confirmSetup()">✔ 確認，進入競標</button>
+        <div id="submitCardWrap" style="margin-top:1rem">
+          <button class="btn btn-dark btn-full" onclick="submitCards()">📤 送出價值牌（等待管理者開放）</button>
+        </div>
+        <div id="waitingOpen" style="display:none;margin-top:1rem;background:#fef3c7;border:1.5px solid #fde68a;border-radius:12px;padding:1rem;text-align:center;font-size:1.05rem;color:#92400e">
+          ⏳ 價值牌已送出，等待管理者開放競標...
+        </div>
+        <div id="confirmEnterWrap" style="display:none;margin-top:1rem">
+          <div style="background:#dcfce7;border:1.5px solid #86efac;border-radius:12px;padding:.875rem 1rem;text-align:center;color:#166534;font-size:1.05rem;margin-bottom:.75rem">
+            ✅ 管理者已開放競標！請按下方按鈕進入。
+          </div>
+          <button class="btn btn-green btn-full" onclick="confirmSetup()">✔ 確認，進入競標</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sec">修改本組密碼</div>
+        <div class="inp-row">
+          <input class="inp" id="setupPwInp" type="password" placeholder="輸入新密碼（至少4位）" autocomplete="new-password">
+          <button class="btn btn-amber" onclick="changeSetupPw()">修改</button>
+        </div>
+        <div id="setupPwMsg" style="display:none;margin-top:.5rem;font-size:.95rem;color:#16a34a">✔ 密碼已更新！</div>
       </div>
     </div>
 
@@ -460,7 +480,7 @@ firebase.initializeApp(FIREBASE_CONFIG);
 const db=firebase.database();
 const ROOT=db.ref('vm2');
 
-let S={round:1,teams:{},market:{},bids:[],history:{}};
+let S={round:1,teams:{},market:{},bids:[],history:{},biddingOpen:false};
 let currentTeam=null,currentRole=null,pendingTeamId=null,pendingSellCard=null;
 let unsub=null,boardTab='market';
 
@@ -476,6 +496,7 @@ function startSync(){
       S.bids=d.bids?Object.values(d.bids):[];
       S.history=d.history||{};
       S.adminPw=d.adminPw||ADMIN_PW;
+      S.biddingOpen=d.biddingOpen||false;
     }
     if(currentRole==='admin')renderAdmin();
     if(currentRole==='team')renderTeam();
@@ -488,7 +509,8 @@ function push(){
     round:S.round,teams:S.teams,market:S.market,
     bids:S.bids.reduce((o,b)=>{o[b.id]=b;return o},{}),
     history:S.history,
-    adminPw:S.adminPw||ADMIN_PW
+    adminPw:S.adminPw||ADMIN_PW,
+    biddingOpen:S.biddingOpen||false
   });
 }
 
@@ -698,9 +720,28 @@ function adminSetPw(tid){
   push();toast(`${S.teams[tid].name} 密碼已更新`);
 }
 
+function toggleBidding(){
+  S.biddingOpen=!S.biddingOpen;
+  push();
+  const btn=document.getElementById('openBiddingBtn');
+  if(S.biddingOpen){
+    btn.textContent='🔒 關閉競標';
+    btn.className='btn btn-red';
+    toast('✅ 已開放競標，各組可以進入！');
+  }else{
+    btn.textContent='🔓 開放競標';
+    btn.className='btn btn-green';
+    toast('已關閉競標');
+  }
+}
 function renderAdmin(){
   const ids=Object.keys(S.teams);
   document.getElementById('adminRound').textContent=`第 ${S.round} 輪`;
+  const btn=document.getElementById('openBiddingBtn');
+  if(btn){
+    btn.textContent=S.biddingOpen?'🔒 關閉競標':'🔓 開放競標';
+    btn.className=S.biddingOpen?'btn btn-red':'btn btn-green';
+  }
   document.getElementById('sTeams').textContent=ids.length;
   const tv=ids.reduce((s,id)=>s+Object.keys(S.teams[id].cards||{}).length,0);
   document.getElementById('sVals').textContent=tv;
@@ -783,6 +824,41 @@ function renderAdmin(){
 }
 
 // ── TEAM ──────────────────────────────────────────
+function submitCards(){
+  const tags=[...document.querySelectorAll('#tagArea .tag')].map(t=>t.dataset.v);
+  if(tags.length===0){toast('請至少新增一張牌');return;}
+  const t=S.teams[currentTeam];if(!t)return;
+  if(!t.cards)t.cards={};
+  tags.forEach(name=>{
+    t.cards[name]={price:INIT_PRICE,locked:false,listing:false,submitted:true};
+    if(!S.market[name])S.market[name]={price:INIT_PRICE,history:[]};
+  });
+  push();
+  document.getElementById('submitCardWrap').style.display='none';
+  document.getElementById('waitingOpen').style.display='';
+  // Check if already open
+  updateBiddingState();
+  toast('✅ 價值牌已送出！');
+}
+function changeSetupPw(){
+  const pw=document.getElementById('setupPwInp').value.trim();
+  if(pw.length<4){toast('密碼至少需要4位');return;}
+  S.teams[currentTeam].password=pw;
+  push();
+  document.getElementById('setupPwMsg').style.display='';
+  document.getElementById('setupPwInp').value='';
+  setTimeout(()=>document.getElementById('setupPwMsg').style.display='none',3000);
+}
+function updateBiddingState(){
+  const t=S.teams[currentTeam];if(!t)return;
+  const hasSubmitted=Object.keys(t.cards||{}).length>0;
+  if(!hasSubmitted)return;
+  const alreadyInMarket=document.getElementById('marketPhase').style.display!=='none';
+  if(alreadyInMarket)return;
+  document.getElementById('submitCardWrap').style.display='none';
+  document.getElementById('waitingOpen').style.display=S.biddingOpen?'none':'';
+  document.getElementById('confirmEnterWrap').style.display=S.biddingOpen?'':'none';
+}
 function showMarket(){
   const t=S.teams[currentTeam];if(!t)return;
   const hasCards=Object.keys(t.cards||{}).length>0;
@@ -896,6 +972,9 @@ function renderTeam(){
   document.getElementById('teamNameLbl').textContent=t.name;
   const hasCards=Object.keys(t.cards||{}).length>0;
   if(!hasCards)return;
+  // Update bidding open state for setup phase
+  const inSetup=document.getElementById('setupPhase').style.display!=='none';
+  if(inSetup){updateBiddingState();return;}
   const cards=t.cards||{};
   const cardVal=Object.values(cards).reduce((s,c)=>s+(c.price||INIT_PRICE),0);
   document.getElementById('myCash').textContent=fmt(t.cash||0);
