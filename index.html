@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>志工價值市場</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; background: #f0ede8; min-height: 100vh; font-size: 18px; }
+
+/* ── SCREENS ── */
+.screen { display: none; min-height: 100vh; flex-direction: column; }
+.screen.active { display: flex; }
+
+/* ── LANDING ── */
+#landing { background: #1a1a2e; align-items: center; justify-content: center; padding: 2rem; }
+.landing-title { font-size: 2.2rem; font-weight: 800; color: #fff; text-align: center; margin-bottom: 0.4rem; }
+.landing-sub { font-size: 1.1rem; color: #aaa; text-align: center; margin-bottom: 2.5rem; }
+.role-grid { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 380px; }
+.role-btn { background: #ffffff15; border: 1.5px solid #ffffff25; border-radius: 16px; padding: 1.4rem 1.5rem; cursor: pointer; display: flex; align-items: center; gap: 1.25rem; transition: background .2s; }
+.role-btn:active { background: #ffffff25; }
+.role-icon { font-size: 2.2rem; }
+.role-text .name { font-size: 1.3rem; font-weight: 700; color: #fff; }
+.role-text .desc { font-size: 1rem; color: #aaa; margin-top: 0.15rem; }
+
+/* ── TOPBAR ── */
+.topbar { background: #1a1a2e; color: #fff; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.topbar-left .title { font-size: 1.2rem; font-weight: 700; }
+.topbar-left .sub { font-size: 0.95rem; color: #aaa; margin-top: 0.1rem; }
+.back-btn { background: none; border: 1.5px solid #ffffff50; color: #fff; border-radius: 10px; padding: 0.5rem 1rem; cursor: pointer; font-size: 1rem; font-family: inherit; }
+
+/* ── SHARED BODY ── */
+.page-body { flex: 1; padding: 1rem; overflow-y: auto; }
+.sec-label { font-size: 0.8rem; font-weight: 700; color: #888; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 0.75rem; margin-top: 1.25rem; }
+.card { background: #fff; border-radius: 16px; padding: 1.25rem; margin-bottom: 1rem; }
+
+/* ── STATS ── */
+.stat-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.75rem; margin-bottom: 0.5rem; }
+.stat-box { background: #fff; border-radius: 14px; padding: 1rem 0.5rem; text-align: center; }
+.stat-num { font-size: 2rem; font-weight: 800; color: #1a1a2e; }
+.stat-lbl { font-size: 0.85rem; color: #888; margin-top: 0.2rem; }
+
+/* ── BUTTONS ── */
+.btn { border: none; border-radius: 12px; padding: 0.75rem 1.4rem; cursor: pointer; font-size: 1.05rem; font-weight: 700; font-family: inherit; transition: opacity .15s; }
+.btn:active { opacity: 0.75; }
+.btn-dark { background: #1a1a2e; color: #fff; }
+.btn-green { background: #16a34a; color: #fff; }
+.btn-red { background: #dc2626; color: #fff; }
+.btn-ghost { background: #f0ede8; color: #444; border: 1.5px solid #ddd; }
+.btn-pink { background: #e84393; color: #fff; }
+.btn-sm { padding: 0.55rem 1rem; font-size: 0.95rem; }
+.btn-full { width: 100%; }
+
+/* ── TABLE ── */
+.tbl { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.tbl th { text-align: left; padding: 0.6rem 0.5rem; color: #888; font-size: 0.85rem; font-weight: 600; border-bottom: 1.5px solid #f0ede8; }
+.tbl td { padding: 0.7rem 0.5rem; border-bottom: 1px solid #f5f3f0; font-size: 1rem; }
+.gold { color: #d97706; font-weight: 800; }
+
+/* ── ADMIN BID ITEM ── */
+.bid-card { background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 1.1rem; margin-bottom: 0.75rem; }
+.bid-card .bc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.4rem; }
+.bid-card .bc-val { font-size: 1.2rem; font-weight: 800; }
+.bid-card .bc-amt { font-size: 1.3rem; font-weight: 800; color: #d97706; }
+.bid-card .bc-from { font-size: 0.95rem; color: #888; margin-bottom: 0.75rem; }
+.bid-card .bc-btns { display: flex; gap: 0.75rem; }
+
+/* ── VALUE LIST ── */
+.val-row { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid #f0ede8; }
+.val-row:last-child { border-bottom: none; }
+.val-name { font-size: 1.1rem; font-weight: 700; }
+.val-owner { font-size: 0.85rem; color: #aaa; }
+.val-price { font-size: 1.3rem; font-weight: 800; color: #e84393; }
+.val-chg { font-size: 0.9rem; margin-left: 0.4rem; }
+.up { color: #16a34a; } .dn { color: #dc2626; }
+
+/* ── TEAM SETUP ── */
+.notice { background: #fef3c7; border: 1.5px solid #fde68a; border-radius: 12px; padding: 0.9rem 1.1rem; font-size: 1rem; color: #92400e; margin-bottom: 1rem; line-height: 1.5; }
+.inp { border: 1.5px solid #ddd; border-radius: 12px; padding: 0.75rem 1rem; font-size: 1.1rem; font-family: inherit; width: 100%; background: #fff; }
+.inp:focus { outline: none; border-color: #1a1a2e; }
+.inp-row { display: flex; gap: 0.6rem; }
+.inp-row .inp { flex: 1; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.tag { background: #1a1a2e; color: #fff; border-radius: 20px; padding: 0.4rem 0.9rem; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+.tag-del { cursor: pointer; opacity: 0.65; font-size: 1.1rem; }
+
+/* ── TEAM MARKET ── */
+.cash-bar { background: #1a1a2e; color: #fff; border-radius: 16px; padding: 1.1rem 1.4rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.cash-bar .lbl { font-size: 0.9rem; color: #aaa; }
+.cash-bar .val { font-size: 2rem; font-weight: 800; }
+.cash-bar .total-val { font-size: 1.3rem; font-weight: 700; color: #4ade80; }
+
+.my-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem; }
+.v-card { background: #fff; border-radius: 16px; padding: 1.1rem; border: 2.5px solid transparent; cursor: pointer; transition: all .2s; position: relative; min-height: 110px; }
+.v-card.locked { border-color: #d97706; background: #fffbeb; }
+.v-card .vc-name { font-size: 1.15rem; font-weight: 800; color: #1a1a2e; margin-bottom: 0.3rem; }
+.v-card .vc-price { font-size: 1.5rem; font-weight: 800; color: #e84393; }
+.v-card .vc-hint { font-size: 0.8rem; color: #aaa; margin-top: 0.3rem; }
+.lock-tag { position: absolute; top: 0.6rem; right: 0.6rem; background: #d97706; color: #fff; border-radius: 8px; padding: 0.2rem 0.5rem; font-size: 0.8rem; font-weight: 700; }
+
+.incoming-card { background: #fff9f0; border: 2.5px solid #fbbf24; border-radius: 16px; padding: 1.1rem; margin-bottom: 0.75rem; }
+.ic-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; }
+.ic-val { font-size: 1.2rem; font-weight: 800; }
+.ic-amt { font-size: 1.4rem; font-weight: 800; color: #d97706; }
+.ic-from { font-size: 0.95rem; color: #888; margin-bottom: 0.75rem; }
+.ic-btns { display: flex; gap: 0.75rem; }
+
+.mkt-item { background: #fff; border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 0.75rem; }
+.mkt-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.mkt-name { font-size: 1.15rem; font-weight: 800; }
+.mkt-owner { font-size: 0.9rem; color: #aaa; margin-top: 0.15rem; }
+.mkt-price { font-size: 1.4rem; font-weight: 800; color: #e84393; }
+.bid-row { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.75rem; }
+.bid-inp { border: 1.5px solid #ddd; border-radius: 10px; padding: 0.6rem 0.75rem; font-size: 1rem; width: 110px; font-family: inherit; }
+.pending-note { font-size: 0.9rem; color: #d97706; font-weight: 600; margin-top: 0.5rem; }
+
+/* ── BOARD ── */
+#board { background: #0d0d1f; }
+#board .topbar { background: #0d0d1f; border-bottom: 1px solid #ffffff10; }
+.pulse { width: 12px; height: 12px; border-radius: 50%; background: #22c55e; animation: pulse 1.5s infinite; display: inline-block; margin-right: 0.5rem; }
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+
+.board-body { flex: 1; padding: 1.25rem; overflow-y: auto; }
+.board-sec { font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; color: #444; margin-bottom: 1rem; }
+
+.board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 0.875rem; margin-bottom: 2rem; }
+.b-card { background: #1a1a2e; border-radius: 14px; padding: 1.1rem 1rem; border: 1.5px solid #ffffff10; transition: all .3s; }
+.b-card.hot { border-color: #e84393; box-shadow: 0 0 24px #e8439340; }
+.b-card .bn { font-size: 1.05rem; font-weight: 700; color: #ccc; margin-bottom: 0.3rem; }
+.b-card .bp { font-size: 2rem; font-weight: 800; color: #e84393; line-height: 1.1; }
+.b-card .bc { font-size: 0.95rem; margin-top: 0.3rem; }
+.b-card .bo { font-size: 0.8rem; color: #444; margin-top: 0.2rem; }
+
+.board-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 0.875rem; }
+.bt { background: #1a1a2e; border-radius: 14px; padding: 1rem; border: 1.5px solid #ffffff10; }
+.bt.leader { border-color: #fbbf24; box-shadow: 0 0 18px #fbbf2440; }
+.bt .btn2 { font-size: 1rem; font-weight: 700; color: #ccc; margin-bottom: 0.25rem; }
+.bt .bts { font-size: 1.8rem; font-weight: 800; color: #fbbf24; }
+.bt .btc { font-size: 0.85rem; color: #555; margin-top: 0.15rem; }
+
+/* ── MODAL ── */
+.modal-bg { position: fixed; inset: 0; background: #00000090; display: none; align-items: center; justify-content: center; z-index: 900; padding: 1rem; }
+.modal-bg.open { display: flex; }
+.modal-box { background: #fff; border-radius: 20px; padding: 1.75rem; width: 100%; max-width: 400px; }
+.modal-box h3 { font-size: 1.3rem; font-weight: 800; margin-bottom: 0.5rem; }
+.modal-box p { font-size: 1rem; color: #666; margin-bottom: 1.5rem; line-height: 1.5; }
+.modal-btns { display: flex; flex-direction: column; gap: 0.6rem; }
+
+/* ── TOAST ── */
+.toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); background: #1a1a2e; color: #fff; padding: 0.9rem 1.75rem; border-radius: 30px; font-size: 1.05rem; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 999; white-space: nowrap; }
+.toast.show { opacity: 1; }
+.empty { text-align: center; padding: 2rem 1rem; color: #aaa; font-size: 1rem; }
+</style>
+</head>
+<body>
+
+<!-- FIREBASE CONFIG PLACEHOLDER -->
+<script>
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyAqqnrhq8S9D39IBXz7JMyR7JwbxzEywGM",
+    authDomain: "volunteer-market-f06e8.firebaseapp.com",
+    databaseURL: "https://volunteer-market-f06e8-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "volunteer-market-f06e8",
+    storageBucket: "volunteer-market-f06e8.firebasestorage.app",
+    messagingSenderId: "584652330793",
+    appId: "1:584652330793:web:0ad91fb66806a96f550938"
+  };
+</script>
+
+<!-- FIREBASE SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<!-- ══════════════════════════════════════════════════════
+     LANDING
+═══════════════════════════════════════════════════════ -->
+<div id="landing" class="screen active">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;background:#1a1a2e;">
+    <div class="landing-title">🏛 志工價值市場</div>
+    <div class="landing-sub">選擇您的角色進入系統</div>
+    <div class="role-grid">
+      <div class="role-btn" onclick="enterAdmin()">
+        <div class="role-icon">⚙️</div>
+        <div class="role-text"><div class="name">管理者</div><div class="desc">老師 / 主持人</div></div>
+      </div>
+      <div class="role-btn" onclick="openTeamModal()">
+        <div class="role-icon">👥</div>
+        <div class="role-text"><div class="name">小組</div><div class="desc">各組代表操作</div></div>
+      </div>
+      <div class="role-btn" onclick="enterBoard()">
+        <div class="role-icon">📊</div>
+        <div class="role-text"><div class="name">大螢幕看板</div><div class="desc">即時行情顯示</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     ADMIN
+═══════════════════════════════════════════════════════ -->
+<div id="admin" class="screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="title">管理者</div>
+      <div class="sub" id="adminRoundLabel">第 1 輪</div>
+    </div>
+    <button class="back-btn" onclick="goHome()">← 返回</button>
+  </div>
+  <div class="page-body">
+
+    <div class="stat-row">
+      <div class="stat-box"><div class="stat-num" id="sTeams">0</div><div class="stat-lbl">組數</div></div>
+      <div class="stat-box"><div class="stat-num" id="sVals">0</div><div class="stat-lbl">流通牌</div></div>
+      <div class="stat-box"><div class="stat-num" id="sPending">0</div><div class="stat-lbl">待審標</div></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">輪次控制</div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="btn btn-dark" onclick="nextRound()">▶ 開始下一輪</button>
+        <button class="btn btn-ghost" onclick="confirmReset()">重置全場</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">新增小組</div>
+      <div class="inp-row">
+        <input class="inp" id="newTeamInp" placeholder="小組名稱（如：第1組）">
+        <button class="btn btn-dark" onclick="addTeam()">新增</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">小組排行</div>
+      <table class="tbl">
+        <thead><tr><th>小組</th><th>現金</th><th>牌值</th><th>總資產</th></tr></thead>
+        <tbody id="adminTeamBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">待審競標</div>
+      <div id="adminBids"><div class="empty">目前沒有待審競標</div></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">全場行情</div>
+      <div id="adminVals"><div class="empty">尚無流通價值</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     TEAM
+═══════════════════════════════════════════════════════ -->
+<div id="team" class="screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="title" id="teamNameLabel">小組</div>
+      <div class="sub" id="teamRoundLabel">第 1 輪</div>
+    </div>
+    <button class="back-btn" onclick="goHome()">← 返回</button>
+  </div>
+  <div class="page-body">
+
+    <!-- setup -->
+    <div id="setupPhase">
+      <div class="notice">📋 請輸入本組每位成員持有的<strong>價值牌</strong>，每人一張，輸入完畢後按確認。</div>
+      <div class="card">
+        <div class="sec-label">新增價值牌</div>
+        <div class="inp-row">
+          <input class="inp" id="newValInp" placeholder="輸入價值名稱（如：同理心）">
+          <button class="btn btn-dark" onclick="addTag()">新增</button>
+        </div>
+        <div class="tags" id="tagArea"></div>
+        <button class="btn btn-dark btn-full" style="margin-top:1rem;" onclick="confirmSetup()">✔ 確認，進入競標</button>
+      </div>
+    </div>
+
+    <!-- market -->
+    <div id="marketPhase" style="display:none;">
+      <div class="cash-bar">
+        <div><div class="lbl">手頭現金</div><div class="val" id="myCash">1,000</div></div>
+        <div style="text-align:right;"><div class="lbl">總資產</div><div class="total-val" id="myTotal">—</div></div>
+      </div>
+
+      <div class="sec-label">我的牌（點擊鎖定／解除）</div>
+      <div class="my-cards" id="myCards"></div>
+
+      <div id="incomingWrap" style="display:none;">
+        <div class="sec-label" style="color:#d97706;">🔔 有人出價！</div>
+        <div id="incomingBids"></div>
+      </div>
+
+      <div class="sec-label">市場行情</div>
+      <div id="marketList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     BOARD
+═══════════════════════════════════════════════════════ -->
+<div id="board" class="screen">
+  <div class="topbar" style="background:#0d0d1f;">
+    <div class="topbar-left" style="display:flex;align-items:center;">
+      <span class="pulse"></span>
+      <span class="title" id="boardRoundLabel" style="color:#fff;">第 1 輪 · 即時行情</span>
+    </div>
+    <button class="back-btn" onclick="goHome()">← 返回</button>
+  </div>
+  <div class="board-body">
+    <div class="board-sec">價值股價</div>
+    <div class="board-grid" id="boardGrid"></div>
+    <div class="board-sec">小組排行</div>
+    <div class="board-teams" id="boardTeams"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     MODALS
+═══════════════════════════════════════════════════════ -->
+<div class="modal-bg" id="teamModal">
+  <div class="modal-box">
+    <h3>選擇小組</h3>
+    <p>請選擇您所屬的小組</p>
+    <div class="modal-btns" id="teamModalList"></div>
+    <button class="btn btn-ghost btn-full" style="margin-top:0.75rem;" onclick="closeModal('teamModal')">取消</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="resetModal">
+  <div class="modal-box">
+    <h3>⚠️ 重置確認</h3>
+    <p>這會清除所有小組、價值牌與競標記錄，確定要重置嗎？</p>
+    <div class="modal-btns">
+      <button class="btn btn-red btn-full" onclick="doReset()">確定重置</button>
+      <button class="btn btn-ghost btn-full" onclick="closeModal('resetModal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════════
+     APP LOGIC
+═══════════════════════════════════════════════════════ -->
+<script>
+// ── CONSTANTS ──────────────────────────────────────────
+const INIT_CASH = 1000;
+const INIT_PRICE = 100;
+const MIN_INC = 10;
+
+// ── FIREBASE INIT ──────────────────────────────────────
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.database();
+const ROOT = db.ref('valueMarket');
+
+// ── STATE ──────────────────────────────────────────────
+let S = {
+  round: 1,
+  teams: {},
+  market: {},
+  bids: [],
+};
+let currentTeam = null;
+let currentRole = null;
+let unsubscribe = null;
+
+// ── FIREBASE SYNC ──────────────────────────────────────
+function startSync() {
+  if (unsubscribe) unsubscribe();
+  const ref = ROOT;
+  ref.on('value', snap => {
+    const data = snap.val();
+    if (data) {
+      S.round = data.round || 1;
+      S.teams = data.teams || {};
+      S.market = data.market || {};
+      S.bids = data.bids ? Object.values(data.bids) : [];
+    }
+    if (currentRole === 'admin') renderAdmin();
+    if (currentRole === 'team') renderTeam();
+    if (currentRole === 'board') renderBoard();
+  });
+  unsubscribe = () => ref.off('value');
+}
+
+function push() {
+  ROOT.set({
+    round: S.round,
+    teams: S.teams,
+    market: S.market,
+    bids: S.bids.reduce((o,b) => { o[b.id]=b; return o; }, {}),
+  });
+}
+
+// ── UTILS ──────────────────────────────────────────────
+function gid() { return Math.random().toString(36).slice(2,9); }
+function fmt(n) { return Math.round(n).toLocaleString(); }
+function toast(msg, dur=2200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), dur);
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function getAsset(tid) {
+  const t = S.teams[tid];
+  if (!t) return 0;
+  const cards = t.cards || {};
+  return (t.cash||0) + Object.values(cards).reduce((s,c)=>s+(c.price||INIT_PRICE),0);
+}
+function getCardVal(tid) {
+  const t = S.teams[tid]; if(!t) return 0;
+  return Object.values(t.cards||{}).reduce((s,c)=>s+(c.price||INIT_PRICE),0);
+}
+
+// ── NAVIGATION ─────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goHome() {
+  if (unsubscribe) { unsubscribe(); unsubscribe=null; }
+  currentTeam=null; currentRole=null;
+  showScreen('landing');
+}
+
+function enterAdmin() { currentRole='admin'; showScreen('admin'); startSync(); }
+function enterBoard() { currentRole='board'; showScreen('board'); startSync(); }
+
+function openTeamModal() {
+  const list = document.getElementById('teamModalList');
+  const ids = Object.keys(S.teams);
+  if (ids.length===0) {
+    list.innerHTML='<div style="color:#aaa;font-size:1rem;text-align:center;">還沒有小組，請管理者先新增</div>';
+  } else {
+    list.innerHTML = ids.map(id=>`
+      <button class="btn btn-ghost btn-full" style="text-align:left;font-size:1.1rem;padding:0.875rem 1rem;"
+        onclick="enterTeam('${id}')">
+        ${S.teams[id].name}
+      </button>`).join('');
+  }
+  openModal('teamModal');
+}
+
+function enterTeam(tid) {
+  closeModal('teamModal');
+  currentTeam=tid; currentRole='team';
+  document.getElementById('teamNameLabel').textContent = S.teams[tid].name;
+  showScreen('team');
+  startSync();
+}
+
+// ── ADMIN ──────────────────────────────────────────────
+function addTeam() {
+  const inp = document.getElementById('newTeamInp');
+  const name = inp.value.trim(); if(!name) return;
+  const id = gid();
+  S.teams[id] = { name, cash: INIT_CASH, cards: {} };
+  inp.value=''; push(); toast(`已新增 ${name}`);
+}
+
+function nextRound() { S.round++; push(); toast(`開始第 ${S.round} 輪`); }
+function confirmReset() { openModal('resetModal'); }
+function doReset() {
+  closeModal('resetModal');
+  S = { round:1, teams:{}, market:{}, bids:[] };
+  push(); toast('已重置全場');
+}
+
+function approveAdminBid(bidId) {
+  const bid = S.bids.find(b=>b.id===bidId); if(!bid||bid.status!=='pending') return;
+  const buyer=S.teams[bid.fromTeam], seller=S.teams[bid.toTeam];
+  if(!buyer||!seller) return;
+  if((buyer.cash||0)<bid.amount) { toast('買方現金不足'); return; }
+  buyer.cash = (buyer.cash||0) - bid.amount;
+  seller.cash = (seller.cash||0) + bid.amount;
+  const oldPrice = (seller.cards||{})[bid.valueName]?.price || INIT_PRICE;
+  if(seller.cards) delete seller.cards[bid.valueName];
+  if(!buyer.cards) buyer.cards={};
+  buyer.cards[bid.valueName] = { price: bid.amount, locked: false };
+  const hist = S.market[bid.valueName]?.history || [];
+  S.market[bid.valueName] = { price: bid.amount, history: [...hist, oldPrice] };
+  Object.values(S.teams).forEach(t=>{
+    if(t.cards && t.cards[bid.valueName]) t.cards[bid.valueName].price = bid.amount;
+  });
+  bid.status='approved';
+  push(); toast(`✅ 成交！${bid.valueName} → ${fmt(bid.amount)} 點`);
+}
+
+function rejectAdminBid(bidId) {
+  const bid=S.bids.find(b=>b.id===bidId); if(bid) bid.status='rejected';
+  push(); toast('已拒絕');
+}
+
+function renderAdmin() {
+  const ids=Object.keys(S.teams);
+  document.getElementById('adminRoundLabel').textContent=`第 ${S.round} 輪`;
+  document.getElementById('sTeams').textContent=ids.length;
+  const tv=ids.reduce((s,id)=>s+Object.keys(S.teams[id].cards||{}).length,0);
+  document.getElementById('sVals').textContent=tv;
+  const pend=S.bids.filter(b=>b.status==='pending').length;
+  document.getElementById('sPending').textContent=pend;
+
+  // team table
+  const sorted=[...ids].sort((a,b)=>getAsset(b)-getAsset(a));
+  document.getElementById('adminTeamBody').innerHTML = sorted.map((id,i)=>`
+    <tr>
+      <td class="${i===0?'gold':''}">${i===0?'🥇 ':''}${S.teams[id].name}</td>
+      <td>${fmt(S.teams[id].cash||0)}</td>
+      <td>${fmt(getCardVal(id))}</td>
+      <td style="font-weight:800;">${fmt(getAsset(id))}</td>
+    </tr>`).join('') || '<tr><td colspan="4" class="empty">尚無小組</td></tr>';
+
+  // pending bids
+  const pBids=S.bids.filter(b=>b.status==='pending');
+  document.getElementById('adminBids').innerHTML = pBids.length===0
+    ? '<div class="empty">目前沒有待審競標</div>'
+    : pBids.map(b=>`
+      <div class="bid-card">
+        <div class="bc-top">
+          <span class="bc-val">「${b.valueName}」</span>
+          <span class="bc-amt">${fmt(b.amount)} 點</span>
+        </div>
+        <div class="bc-from">${S.teams[b.fromTeam]?.name||'?'} → ${S.teams[b.toTeam]?.name||'?'}</div>
+        <div class="bc-btns">
+          <button class="btn btn-green btn-sm" onclick="approveAdminBid('${b.id}')">✔ 批准</button>
+          <button class="btn btn-ghost btn-sm" onclick="rejectAdminBid('${b.id}')">✕ 拒絕</button>
+        </div>
+      </div>`).join('');
+
+  // value list
+  const allVals={};
+  ids.forEach(id=>{ Object.entries(S.teams[id].cards||{}).forEach(([name,card])=>{
+    if(!allVals[name]) allVals[name]={price:card.price||INIT_PRICE, owners:[]};
+    else if((card.price||INIT_PRICE)>allVals[name].price) allVals[name].price=card.price||INIT_PRICE;
+    allVals[name].owners.push(S.teams[id].name);
+  }); });
+  const vEntries=Object.entries(allVals).sort((a,b)=>b[1].price-a[1].price);
+  document.getElementById('adminVals').innerHTML = vEntries.length===0
+    ? '<div class="empty">尚無流通價值</div>'
+    : vEntries.map(([name,v])=>{
+        const hist=S.market[name]?.history||[];
+        const prev=hist.length?hist[hist.length-1]:INIT_PRICE;
+        const diff=v.price-prev;
+        const chg=diff>0?`<span class="val-chg up">▲${diff}</span>`:diff<0?`<span class="val-chg dn">▼${Math.abs(diff)}</span>`:'';
+        return `<div class="val-row">
+          <div><div class="val-name">${name}</div><div class="val-owner">${v.owners.join('・')}</div></div>
+          <div style="display:flex;align-items:center;"><span class="val-price">${fmt(v.price)}</span>${chg}</div>
+        </div>`;
+      }).join('');
+}
+
+// ── TEAM ───────────────────────────────────────────────
+function addTag() {
+  const inp=document.getElementById('newValInp');
+  const val=inp.value.trim(); if(!val) return;
+  const area=document.getElementById('tagArea');
+  if([...area.querySelectorAll('.tag')].some(t=>t.dataset.v===val)){toast('已有此價值');return;}
+  const tag=document.createElement('div');
+  tag.className='tag'; tag.dataset.v=val;
+  tag.innerHTML=`${val} <span class="tag-del" onclick="this.parentElement.remove()">✕</span>`;
+  area.appendChild(tag); inp.value='';
+}
+
+function confirmSetup() {
+  const tags=[...document.querySelectorAll('#tagArea .tag')].map(t=>t.dataset.v);
+  if(tags.length===0){toast('請至少新增一張牌');return;}
+  const t=S.teams[currentTeam]; if(!t) return;
+  if(!t.cards) t.cards={};
+  tags.forEach(name=>{
+    t.cards[name]={price:INIT_PRICE,locked:false};
+    if(!S.market[name]) S.market[name]={price:INIT_PRICE,history:[]};
+  });
+  push();
+  document.getElementById('setupPhase').style.display='none';
+  document.getElementById('marketPhase').style.display='';
+}
+
+function toggleLock(name) {
+  const t=S.teams[currentTeam]; if(!t||!t.cards||!t.cards[name]) return;
+  t.cards[name].locked=!t.cards[name].locked;
+  push(); toast(t.cards[name].locked?`🔒 已鎖定「${name}」`:`🔓 已解除鎖定「${name}」`);
+}
+
+function submitBid(toTeamId,valueName,currentPrice) {
+  const inp=document.getElementById(`bi_${toTeamId}_${valueName}`);
+  const amount=parseInt(inp?.value);
+  const min=currentPrice+MIN_INC;
+  if(isNaN(amount)||amount<min){toast(`出價需至少 ${fmt(min)} 點`);return;}
+  const buyer=S.teams[currentTeam];
+  if((buyer.cash||0)<amount){toast('現金不足');return;}
+  S.bids.push({id:gid(),fromTeam:currentTeam,toTeam:toTeamId,valueName,amount,status:'pending'});
+  push(); toast(`已送出 ${fmt(amount)} 點出價`);
+}
+
+function respondBid(bidId,accept) {
+  const bid=S.bids.find(b=>b.id===bidId); if(!bid) return;
+  if(!accept){bid.status='rejected';push();toast('已拒絕出價');return;}
+  const buyer=S.teams[bid.fromTeam],seller=S.teams[bid.toTeam];
+  if((buyer.cash||0)<bid.amount){toast('買方現金不足');bid.status='rejected';push();return;}
+  buyer.cash=(buyer.cash||0)-bid.amount;
+  seller.cash=(seller.cash||0)+bid.amount;
+  const oldPrice=(seller.cards||{})[bid.valueName]?.price||INIT_PRICE;
+  if(seller.cards) delete seller.cards[bid.valueName];
+  if(!buyer.cards) buyer.cards={};
+  buyer.cards[bid.valueName]={price:bid.amount,locked:false};
+  const hist=S.market[bid.valueName]?.history||[];
+  S.market[bid.valueName]={price:bid.amount,history:[...hist,oldPrice]};
+  Object.values(S.teams).forEach(t=>{
+    if(t.cards&&t.cards[bid.valueName]) t.cards[bid.valueName].price=bid.amount;
+  });
+  bid.status='approved';
+  push(); toast(`✅ 成交！${bid.valueName} → ${fmt(bid.amount)} 點`);
+}
+
+function renderTeam() {
+  const t=S.teams[currentTeam]; if(!t) return;
+  document.getElementById('teamRoundLabel').textContent=`第 ${S.round} 輪`;
+  document.getElementById('teamNameLabel').textContent=t.name;
+
+  const hasCards=Object.keys(t.cards||{}).length>0;
+  document.getElementById('setupPhase').style.display=hasCards?'none':'';
+  document.getElementById('marketPhase').style.display=hasCards?'':'none';
+  if(!hasCards) return;
+
+  const cards=t.cards||{};
+  const cardVal=Object.values(cards).reduce((s,c)=>s+(c.price||INIT_PRICE),0);
+  document.getElementById('myCash').textContent=fmt(t.cash||0);
+  document.getElementById('myTotal').textContent=fmt((t.cash||0)+cardVal);
+
+  // My cards
+  document.getElementById('myCards').innerHTML=Object.entries(cards).map(([name,card])=>`
+    <div class="v-card ${card.locked?'locked':''}" onclick="toggleLock('${name}')">
+      ${card.locked?'<span class="lock-tag">🔒 鎖定</span>':''}
+      <div class="vc-name">${name}</div>
+      <div class="vc-price">${fmt(card.price||INIT_PRICE)}</div>
+      <div class="vc-hint">${card.locked?'點擊解除鎖定':'點擊鎖定'}</div>
+    </div>`).join('') || '<div style="color:#aaa;">還沒有牌</div>';
+
+  // Incoming bids
+  const inc=S.bids.filter(b=>b.toTeam===currentTeam&&b.status==='pending');
+  document.getElementById('incomingWrap').style.display=inc.length?'':'none';
+  document.getElementById('incomingBids').innerHTML=inc.map(b=>`
+    <div class="incoming-card">
+      <div class="ic-top">
+        <span class="ic-val">「${b.valueName}」</span>
+        <span class="ic-amt">${fmt(b.amount)} 點</span>
+      </div>
+      <div class="ic-from">${S.teams[b.fromTeam]?.name||'?'} 想購買</div>
+      <div class="ic-btns">
+        <button class="btn btn-green btn-sm" onclick="respondBid('${b.id}',true)">賣出</button>
+        <button class="btn btn-ghost btn-sm" onclick="respondBid('${b.id}',false)">不賣</button>
+      </div>
+    </div>`).join('');
+
+  // Market
+  const mktItems=[];
+  Object.entries(S.teams).forEach(([tid,team])=>{
+    if(tid===currentTeam) return;
+    Object.entries(team.cards||{}).forEach(([name,card])=>{
+      if(!card.locked) mktItems.push({tid,teamName:team.name,name,price:card.price||INIT_PRICE});
+    });
+  });
+  document.getElementById('marketList').innerHTML=mktItems.length===0
+    ? '<div class="empty">市場上目前沒有可競標的牌</div>'
+    : mktItems.map(m=>{
+        const myPend=S.bids.find(b=>b.fromTeam===currentTeam&&b.toTeam===m.tid&&b.valueName===m.name&&b.status==='pending');
+        const min=m.price+MIN_INC;
+        return `<div class="mkt-item">
+          <div class="mkt-top">
+            <div><div class="mkt-name">${m.name}</div><div class="mkt-owner">${m.teamName}</div></div>
+            <div class="mkt-price">${fmt(m.price)}</div>
+          </div>
+          ${myPend
+            ? `<div class="pending-note">⏳ 已出價 ${fmt(myPend.amount)} 點，等待回應</div>`
+            : `<div class="bid-row">
+                <input class="bid-inp" id="bi_${m.tid}_${m.name}" type="number" placeholder="${min}" min="${min}" step="10">
+                <button class="btn btn-pink btn-sm" onclick="submitBid('${m.tid}','${m.name}',${m.price})">出價</button>
+              </div>`}
+        </div>`;
+      }).join('');
+}
+
+// ── BOARD ───────────────────────────────────────────────
+function renderBoard() {
+  document.getElementById('boardRoundLabel').textContent=`第 ${S.round} 輪 · 即時行情`;
+  const ids=Object.keys(S.teams);
+
+  const allVals={};
+  ids.forEach(id=>{ Object.entries(S.teams[id].cards||{}).forEach(([name,card])=>{
+    const p=card.price||INIT_PRICE;
+    if(!allVals[name]||p>allVals[name].price) allVals[name]={price:p,owners:[]};
+    allVals[name].owners.push(S.teams[id].name);
+  }); });
+
+  const vSorted=Object.entries(allVals).sort((a,b)=>b[1].price-a[1].price);
+  const maxP=vSorted[0]?.[1]?.price||INIT_PRICE;
+
+  document.getElementById('boardGrid').innerHTML=vSorted.length===0
+    ? '<div style="color:#444;font-size:1.1rem;">等待小組輸入價值牌...</div>'
+    : vSorted.map(([name,v])=>{
+        const hist=S.market[name]?.history||[];
+        const prev=hist.length?hist[hist.length-1]:INIT_PRICE;
+        const diff=v.price-prev;
+        const chg=diff>0?`<span class="up">▲${diff}</span>`:diff<0?`<span class="dn">▼${Math.abs(diff)}</span>`:'<span style="color:#333">—</span>';
+        const hot=v.price===maxP&&maxP>INIT_PRICE;
+        return `<div class="b-card ${hot?'hot':''}">
+          <div class="bn">${name}${hot?' 🔥':''}</div>
+          <div class="bp">${fmt(v.price)}</div>
+          <div class="bc">${chg}</div>
+          <div class="bo">${v.owners.join('・')}</div>
+        </div>`;
+      }).join('');
+
+  const tSorted=[...ids].sort((a,b)=>getAsset(b)-getAsset(a));
+  const maxA=getAsset(tSorted[0])||0;
+  document.getElementById('boardTeams').innerHTML=tSorted.length===0
+    ? '<div style="color:#444;font-size:1.1rem;">等待小組加入...</div>'
+    : tSorted.map((id,i)=>{
+        const t=S.teams[id];
+        return `<div class="bt ${i===0&&maxA>INIT_CASH?'leader':''}">
+          <div class="btn2">${i===0&&maxA>INIT_CASH?'🥇 ':''}${t.name}</div>
+          <div class="bts">${fmt(getAsset(id))}</div>
+          <div class="btc">現金 ${fmt(t.cash||0)} · 牌 ${fmt(getCardVal(id))}</div>
+        </div>`;
+      }).join('');
+}
+</script>
+</body>
+</html>
